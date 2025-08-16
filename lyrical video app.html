@@ -1,0 +1,34 @@
+import librosa
+import moviepy.editor as mpy
+
+# 1. Load audio and detect beats
+audio_path = 'song.mp3'
+y, sr = librosa.load(audio_path)
+tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)
+beat_times = librosa.frames_to_time(beat_frames, sr=sr)
+
+# 2. Load lyrics
+with open('lyrics.txt', 'r', encoding='utf-8') as f:
+    lyrics = [line.strip() for line in f if line.strip()]
+
+# 3. Assign lyrics to beats
+# (Simple: one lyric line per beat, or repeat last line if not enough lyrics)
+lyric_times = beat_times[:len(lyrics)]
+if len(lyrics) < len(beat_times):
+    lyrics += [''] * (len(beat_times) - len(lyrics))
+
+# 4. Create video clips for each lyric
+clips = []
+for i, (lyric, start) in enumerate(zip(lyrics, lyric_times)):
+    end = lyric_times[i+1] if i+1 < len(lyric_times) else beat_times[-1] + 2
+    txt_clip = mpy.TextClip(lyric, fontsize=70, color='white', size=(1280, 720), method='caption', align='center')
+    txt_clip = txt_clip.set_position('center').set_duration(end - start).set_start(start)
+    clips.append(txt_clip)
+
+# 5. Combine all clips
+video = mpy.CompositeVideoClip(clips, size=(1280, 720))
+audio = mpy.AudioFileClip(audio_path)
+video = video.set_audio(audio).set_duration(audio.duration)
+
+# 6. Export the video
+video.write_videofile('lyric_video.mp4', fps=24, codec='libx264', audio_codec='aac')
